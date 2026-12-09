@@ -1,7 +1,5 @@
 package frc.robot.Localization;
 
-import static edu.wpi.first.units.Units.*;
-
 import com.ctre.phoenix6.hardware.Pigeon2;
 
 import edu.wpi.first.math.Matrix;
@@ -10,40 +8,33 @@ import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
 import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.numbers.N1;
 import edu.wpi.first.math.numbers.N3;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
-import frc.robot.generated.TunerConstants;
 import frc.robot.subsystems.CommandSwerveDrivetrain;
 
 public class localization {
-    private final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
-    // Define following parameters before use
-    private Pigeon2 m_gyro = CommandSwerveDrivetrain.pidgey; //GET REAL ID
-    private SwerveModulePosition[] modulePositions = drivetrain.modulePositions;
+    // Confirm the following fields are defined correctly before use
+    private Pigeon2 m_gyro = CommandSwerveDrivetrain.pidgey;
     private boolean useMegaTag2 = true;
-    
 
+    private SwerveModulePosition[] modulePositions;
     private final Rotation2d kBlueAlliancePerspectiveRotation = Rotation2d.kZero;
+    private SwerveDrivePoseEstimator m_poseEstimator;
 
-    private SwerveDriveKinematics kinematics = new SwerveDriveKinematics(new Translation2d[] {
-            new Translation2d(Inches.of(10), Inches.of(10)),
-            new Translation2d(Inches.of(10), Inches.of(-10)),
-            new Translation2d(Inches.of(-10), Inches.of(10)),
-            new Translation2d(Inches.of(-10), Inches.of(-10))
-            
-    });
-
-    private SwerveDrivePoseEstimator m_poseEstimator = new SwerveDrivePoseEstimator(
-            kinematics,
+    public localization(CommandSwerveDrivetrain drivetrain) {
+        modulePositions = drivetrain.modulePositions;
+        m_poseEstimator = new SwerveDrivePoseEstimator(
+            drivetrain.getKinematics(),
             kBlueAlliancePerspectiveRotation,
             modulePositions,
-            new Pose2d(0.4318, 4.021328, new Rotation2d(0)),
+            new Pose2d(0, 0, new Rotation2d(0)),
             new Matrix<N3, N1>(Nat.N3(), Nat.N1(), new double[] { 0.2, 0.2, 0.2 }),
-            new Matrix<N3, N1>(Nat.N3(), Nat.N1(), new double[] { 0.6, 0.6, 0.5 }));
+            new Matrix<N3, N1>(Nat.N3(), Nat.N1(), new double[] { 0.6, 0.6, 0.5 })
+        );
+        
+    }
 
     /** Updates the robot pose using the given the camera's localization
      * @param cameraName
@@ -56,24 +47,24 @@ public class localization {
 
         if (useMegaTag2 == false) {
             LimelightHelpers.PoseEstimate mt1 = LimelightHelpers.getBotPoseEstimate_wpiBlue(cameraName);
-
-            if (mt1.tagCount == 1 && mt1.rawFiducials.length == 1) {
-                if (mt1.rawFiducials[0].ambiguity > .7) {
+            if (mt1 != null) {
+                if (mt1.tagCount == 1 && mt1.rawFiducials.length == 1) {
+                    if (mt1.rawFiducials[0].ambiguity > .7) {
+                        doRejectUpdate = true;
+                    }
+                    if (mt1.rawFiducials[0].distToCamera > 3) {
+                        doRejectUpdate = true;
+                    }
+                }
+                if (mt1.tagCount == 0) {
                     doRejectUpdate = true;
                 }
-                if (mt1.rawFiducials[0].distToCamera > 3) {
-                    doRejectUpdate = true;
+                if (!doRejectUpdate) {
+                    m_poseEstimator.setVisionMeasurementStdDevs(VecBuilder.fill(.5, .5, 9999999));
+                    m_poseEstimator.addVisionMeasurement(
+                            mt1.pose,
+                            mt1.timestampSeconds);
                 }
-            }
-            if (mt1.tagCount == 0) {
-                doRejectUpdate = true;
-            }
-
-            if (!doRejectUpdate) {
-                m_poseEstimator.setVisionMeasurementStdDevs(VecBuilder.fill(.5, .5, 9999999));
-                m_poseEstimator.addVisionMeasurement(
-                        mt1.pose,
-                        mt1.timestampSeconds);
             }
         } else if (useMegaTag2 == true) {
             LimelightHelpers.SetRobotOrientation(cameraName,

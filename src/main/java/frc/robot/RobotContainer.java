@@ -37,9 +37,10 @@ public class RobotContainer {
 
     public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
 
-    public final vision vision = new vision();
+    public final vision vision;
 
     public RobotContainer() {
+        vision = new vision(drivetrain);
         configureBindings();
     }
 

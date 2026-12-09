@@ -4,22 +4,26 @@
 
 package frc.robot.subsystems;
 
+import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Localization.localization;
 
 public class vision extends SubsystemBase {
+
+  private final localization localization;
+  private Field2d field = new Field2d();
   /** Creates a new vision. */
-  public vision() {
-    SmartDashboard.putData("Field", localization.getField2d());
+  public vision(CommandSwerveDrivetrain drivetrain) {
+    localization = new localization(drivetrain);
+    SmartDashboard.putData("Field", field);
   }
-  localization localization = new localization();
   
 
   @Override
   public void periodic() {
     // This method will be called once per scheduler run
     localization.updateOdometry("limelight-barbuda");
-    SmartDashboard.putData("Field", localization.getField2d());
+    field.setRobotPose(localization.getRobotPose());
   }
 }
